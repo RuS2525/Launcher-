@@ -1,13 +1,27 @@
-Репозиторий RuS2525/Launcher- (ветка main). Открыта папка app/src/main/ (браузер перевёл её как "приложение/src/главный").
 
-Содержимое папки:
-- java/dev/directexe/launcher/ (последний коммит: "Create MainActivity.kt", 20 минут назад, хеш 98eed7b)
-- AndroidManifest.xml (коммит: "Create AndroidManifest.xml", 26 минут назад)
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-Обе записи созданы через веб-интерфейс GitHub, судя по сообщениям коммитов.
+    <uses-permission android:name="android.permission.INTERNET" />
 
-Важно: в папке app/src/main/ нет папки res/ (ни иконок, ни layout, ни strings, ни themes). Если AndroidManifest.xml ссылается на ресурсы через @drawable/..., @string/..., @style/... или @mipmap/..., сборка упадёт.
+    <application
+        android:allowBackup="true"
+        android:label="DirectEXE"
+        android:supportsRtl="true"
+        android:theme="@android:style/Theme.Material.NoActionBar">
 
-Контекст: сборка в GitHub Actions падает на задаче :app:processDebugMainManifest с ошибкой "Error parsing app/src/main/AndroidManifest.xml".
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:screenOrientation="unspecified">
 
-Помоги проверить AndroidManifest.xml и MainActivity.kt и скажи, что нужно исправить или добавить (например, res/, theme, иконку), чтобы сборка прошла. Содержимое файлов скину следом.
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+
+        </activity>
+
+    </application>
+
+</manifest>

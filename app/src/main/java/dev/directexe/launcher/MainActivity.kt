@@ -1,3 +1,4 @@
+
 package dev.directexe.launcher
 
 import android.content.Context
@@ -16,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
@@ -23,7 +25,9 @@ import org.json.JSONObject
 data class Game(
     val uri: Uri,
     val name: String,
-    val favorite: Boolean = false
+    val favorite: Boolean = false,
+    val architecture: String = "Не проверено",
+    val analysis: String = "Файл ещё не проверен"
 )
 
 private const val PREFS_NAME = "directexe_library"
@@ -32,14 +36,12 @@ private const val GAMES_KEY = "saved_games"
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-
         setContent {
             DirectEXEApp()
         }
     }
 }
 
-// Получение настоящего имени файла
 private fun getFileName(context: Context, uri: Uri): String {
     var name: String? = null
 
@@ -63,13 +65,11 @@ private fun getFileName(context: Context, uri: Uri): String {
     } catch (_: Exception) {
     }
 
-    return name
-        ?.takeIf { it.isNotBlank() }
+    return name?.takeIf { it.isNotBlank() }
         ?: uri.lastPathSegment
         ?: "Windows program"
 }
 
-// Сохранение библиотеки
 private fun saveGames(context: Context, games: List<Game>) {
     val jsonArray = JSONArray()
 
@@ -78,8 +78,9 @@ private fun saveGames(context: Context, games: List<Game>) {
             put("uri", game.uri.toString())
             put("name", game.name)
             put("favorite", game.favorite)
+            put("architecture", game.architecture)
+            put("analysis", game.analysis)
         }
-
         jsonArray.put(item)
     }
 
@@ -91,7 +92,6 @@ private fun saveGames(context: Context, games: List<Game>) {
         .apply()
 }
 
-// Загрузка библиотеки
 private fun loadGames(context: Context): List<Game> {
     val preferences = context.getSharedPreferences(
         PREFS_NAME,
@@ -107,8 +107,8 @@ private fun loadGames(context: Context): List<Game> {
 
         for (i in 0 until jsonArray.length()) {
             val item = jsonArray.optJSONObject(i) ?: continue
-
             val uriString = item.optString("uri")
+
             if (uriString.isBlank()) continue
 
             result.add(
@@ -118,7 +118,15 @@ private fun loadGames(context: Context): List<Game> {
                         "name",
                         "Windows program"
                     ),
-                    favorite = item.optBoolean("favorite", false)
+                    favorite = item.optBoolean("favorite", false),
+                    architecture = item.optString(
+                        "architecture",
+                        "Не проверено"
+                    ),
+                    analysis = item.optString(
+                        "analysis",
+                        "Файл ещё не проверен"
+                    )
                 )
             )
         }
@@ -131,11 +139,12 @@ private fun loadGames(context: Context): List<Game> {
 
 @Composable
 fun DirectEXEApp() {
-    val context = androidx.compose.ui.platform.LocalContext.current
-        val deviceInfo = remember {
+    val context = LocalContext.current
+
+    val deviceInfo = remember {
         DeviceAnalyzer.analyze(context)
-        }
-    // Загружаем библиотеку при открытии приложения
+    }
+
     val games = remember {
         mutableStateListOf<Game>().apply {
             addAll(loadGames(context))
@@ -150,30 +159,33 @@ fun DirectEXEApp() {
         mutableStateOf(false)
     }
 
-    // Выбор EXE-файлов
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
 
         if (uri != null && games.none { it.uri == uri }) {
 
-            // Сохраняем разрешение на повторный доступ
             try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
                     Intent.FLAG_GRANT_READ_URI_PERMISSION
                 )
             } catch (_: Exception) {
-                // Некоторые файловые провайдеры
-                // не поддерживают постоянные разрешения
             }
 
             val name = getFileName(context, uri)
+            val exeInfo = ExeAnalyzer.analyze(context, uri)
 
             games.add(
                 Game(
                     uri = uri,
-                    name = name
+                    name = name,
+                    architecture = exeInfo.description,
+                    analysis = if (exeInfo.isValidExe) {
+                        "PE-файл распознан"
+                    } else {
+                        exeInfo.error ?: "Не удалось проверить файл"
+                    }
                 )
             )
 
@@ -181,7 +193,6 @@ fun DirectEXEApp() {
         }
     }
 
-    // Поиск и фильтрация
     val filteredGames = games.filter { game ->
         val matchesSearch = game.name.contains(
             searchQuery,
@@ -194,9 +205,7 @@ fun DirectEXEApp() {
         matchesSearch && matchesFavorite
     }
 
-    MaterialTheme(
-        colorScheme = darkColorScheme()
-    ) {
+    MaterialTheme(colorScheme = darkColorScheme()) {
         Scaffold(
             containerColor = MaterialTheme.colorScheme.background
         ) { padding ->
@@ -209,58 +218,57 @@ fun DirectEXEApp() {
             ) {
 
                 Text(
-                    text = "DirectEXE",
+                    "DirectEXE",
                     style = MaterialTheme.typography.headlineLarge
                 )
 
                 Text(
-                    text = "Windows games & programs",
+                    "Local Windows Games & Programs",
                     color = MaterialTheme.colorScheme.secondary
                 )
-Spacer(modifier = Modifier.height(16.dp))
 
-Card(
-    modifier = Modifier.fillMaxWidth(),
-    shape = RoundedCornerShape(16.dp)
-) {
-    Column(
-        modifier = Modifier.padding(16.dp)
-    ) {
-        Text(
-            "Характеристики устройства",
-            style = MaterialTheme.typography.titleMedium
-        )
+                Spacer(Modifier.height(16.dp))
 
-        Spacer(modifier = Modifier.height(8.dp))
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(Modifier.padding(16.dp)) {
+                        Text(
+                            "Характеристики устройства",
+                            style = MaterialTheme.typography.titleMedium
+                        )
 
-        Text("Производитель: ${deviceInfo.manufacturer}")
-        Text("Модель: ${deviceInfo.model}")
-        Text("Android: ${deviceInfo.androidVersion}")
-        Text("Архитектура: ${deviceInfo.cpuArchitecture.joinToString()}")
-        Text("Ядер процессора: ${deviceInfo.cpuCores}")
-        Text("Оперативная память: ${"%.1f".format(deviceInfo.totalRamGb)} ГБ")
-    }
-}
+                        Spacer(Modifier.height(8.dp))
 
-                Spacer(modifier = Modifier.height(20.dp))
+                        Text("Модель: ${deviceInfo.manufacturer} ${deviceInfo.model}")
+                        Text("Android: ${deviceInfo.androidVersion}")
+                        Text("Архитектура: ${deviceInfo.cpuArchitecture.joinToString()}")
+                        Text("Ядер CPU: ${deviceInfo.cpuCores}")
+                        Text(
+                            "Оперативная память: ${
+                                "%.1f".format(
+                                    java.util.Locale.US,
+                                    deviceInfo.totalRamGb
+                                )
+                            } ГБ"
+                        )
+                    }
+                }
 
-                // Поиск
+                Spacer(Modifier.height(16.dp))
+
                 OutlinedTextField(
                     value = searchQuery,
-                    onValueChange = {
-                        searchQuery = it
-                    },
+                    onValueChange = { searchQuery = it },
                     modifier = Modifier.fillMaxWidth(),
-                    label = {
-                        Text("Поиск игр")
-                    },
+                    label = { Text("Поиск игр и программ") },
                     singleLine = true,
                     shape = RoundedCornerShape(14.dp)
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
 
-                // Добавление игры
                 Button(
                     onClick = {
                         filePicker.launch(arrayOf("*/*"))
@@ -270,9 +278,8 @@ Card(
                     Text("＋ Добавить EXE")
                 }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                Spacer(Modifier.height(10.dp))
 
-                // Избранное
                 OutlinedButton(
                     onClick = {
                         showFavoritesOnly = !showFavoritesOnly
@@ -280,32 +287,33 @@ Card(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        if (showFavoritesOnly)
-                            "★ Показать все игры"
-                        else
+                        if (showFavoritesOnly) {
+                            "★ Показать все"
+                        } else {
                             "☆ Только избранное"
+                        }
                     )
                 }
 
-                Spacer(modifier = Modifier.height(20.dp))
+                Spacer(Modifier.height(20.dp))
 
                 Text(
-                    text = "Моя библиотека (${games.size})",
+                    "Моя библиотека (${games.size})",
                     style = MaterialTheme.typography.titleLarge
                 )
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
 
                 if (filteredGames.isEmpty()) {
                     Text(
-                        text = if (games.isEmpty())
+                        if (games.isEmpty()) {
                             "Здесь появятся твои игры и программы."
-                        else
-                            "Ничего не найдено.",
+                        } else {
+                            "Ничего не найдено."
+                        },
                         color = MaterialTheme.colorScheme.secondary
                     )
                 } else {
-
                     LazyColumn(
                         modifier = Modifier.weight(1f),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -320,49 +328,51 @@ Card(
                                 shape = RoundedCornerShape(16.dp)
                             ) {
                                 Column(
-                                    modifier = Modifier.padding(16.dp)
+                                    Modifier.padding(16.dp)
                                 ) {
-
                                     Text(
-                                        text = game.name,
+                                        game.name,
                                         style = MaterialTheme.typography.titleMedium
                                     )
 
                                     Text(
-                                        text = "Windows EXE",
+                                        "Windows EXE",
                                         color = MaterialTheme.colorScheme.secondary
                                     )
 
-                                    Spacer(
-                                        modifier = Modifier.height(8.dp)
+                                    Spacer(Modifier.height(6.dp))
+
+                                    Text("Архитектура: ${game.architecture}")
+
+                                    Text(
+                                        game.analysis,
+                                        color = MaterialTheme.colorScheme.secondary
                                     )
+
+                                    Spacer(Modifier.height(8.dp))
 
                                     Row(
                                         horizontalArrangement =
                                             Arrangement.spacedBy(8.dp)
                                     ) {
-
                                         OutlinedButton(
                                             onClick = {
-                                                val index =
-                                                    games.indexOf(game)
+                                                val index = games.indexOf(game)
 
                                                 if (index >= 0) {
-                                                    games[index] =
-                                                        game.copy(
-                                                            favorite =
-                                                                !game.favorite
-                                                        )
-
+                                                    games[index] = game.copy(
+                                                        favorite = !game.favorite
+                                                    )
                                                     saveGames(context, games)
                                                 }
                                             }
                                         ) {
                                             Text(
-                                                if (game.favorite)
+                                                if (game.favorite) {
                                                     "★ Избранное"
-                                                else
+                                                } else {
                                                     "☆ В избранное"
+                                                }
                                             )
                                         }
 
@@ -381,25 +391,20 @@ Card(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
-
+                Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
-
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(Modifier.height(12.dp))
 
                 Text(
-                    text = "Статистика",
+                    "Статистика",
                     style = MaterialTheme.typography.titleMedium
                 )
 
                 Text("Всего игр: ${games.size}")
+                Text("Избранное: ${games.count { it.favorite }}")
 
                 Text(
-                    "Избранное: ${games.count { it.favorite }}"
-                )
-
-                Text(
-                    "Время игры: появится после подключения запуска EXE",
+                    "Локальный движок запуска: готовится",
                     color = MaterialTheme.colorScheme.secondary
                 )
             }

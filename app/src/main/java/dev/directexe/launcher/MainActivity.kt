@@ -132,7 +132,9 @@ private fun loadGames(context: Context): List<Game> {
 @Composable
 fun DirectEXEApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
-
+        val deviceInfo = remember {
+        DeviceAnalyzer.analyze(context)
+        }
     // Загружаем библиотеку при открытии приложения
     val games = remember {
         mutableStateListOf<Game>().apply {

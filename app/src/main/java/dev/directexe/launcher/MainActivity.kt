@@ -217,6 +217,30 @@ fun DirectEXEApp() {
                     text = "Windows games & programs",
                     color = MaterialTheme.colorScheme.secondary
                 )
+Spacer(modifier = Modifier.height(16.dp))
+
+Card(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(16.dp)
+) {
+    Column(
+        modifier = Modifier.padding(16.dp)
+    ) {
+        Text(
+            "Характеристики устройства",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Text("Производитель: ${deviceInfo.manufacturer}")
+        Text("Модель: ${deviceInfo.model}")
+        Text("Android: ${deviceInfo.androidVersion}")
+        Text("Архитектура: ${deviceInfo.cpuArchitecture.joinToString()}")
+        Text("Ядер процессора: ${deviceInfo.cpuCores}")
+        Text("Оперативная память: ${"%.1f".format(deviceInfo.totalRamGb)} ГБ")
+    }
+}
 
                 Spacer(modifier = Modifier.height(20.dp))
 

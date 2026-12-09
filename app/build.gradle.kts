@@ -9,6 +9,8 @@ android {
     namespace = "dev.directexe.launcher"
     compileSdk = 35
 
+    ndkVersion = "27.2.12479018"
+
     defaultConfig {
         applicationId = "dev.directexe.launcher"
         minSdk = 26
@@ -19,6 +21,13 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    externalNativeBuild {
+        cmake {
+            path = file("src/main/cpp/CMakeLists.txt")
+            version = "3.22.1"
+        }
     }
 
     compileOptions {

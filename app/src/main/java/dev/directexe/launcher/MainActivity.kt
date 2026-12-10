@@ -19,6 +19,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.Locale
@@ -28,7 +31,9 @@ data class Game(
     val name: String,
     val favorite: Boolean = false,
     val architecture: String = "Не проверено",
-    val analysis: String = "Файл ещё не проверен"
+    val analysis: String = "Файл ещё не проверен",
+    val gameDirectory: String? = null,
+    val exePaths: List<String> = emptyList()
 )
 
 private const val PREFS_NAME = "directexe_library"
@@ -75,13 +80,19 @@ private fun saveGames(context: Context, games: List<Game>) {
     val jsonArray = JSONArray()
 
     games.forEach { game ->
+        val exeArray = JSONArray()
+        game.exePaths.forEach { exeArray.put(it) }
+
         val item = JSONObject().apply {
             put("uri", game.uri.toString())
             put("name", game.name)
             put("favorite", game.favorite)
             put("architecture", game.architecture)
             put("analysis", game.analysis)
+            put("gameDirectory", game.gameDirectory ?: "")
+            put("exePaths", exeArray)
         }
+
         jsonArray.put(item)
     }
 
@@ -112,6 +123,15 @@ private fun loadGames(context: Context): List<Game> {
 
             if (uriString.isBlank()) continue
 
+            val exeArray = item.optJSONArray("exePaths")
+            val exePaths = mutableListOf<String>()
+
+            if (exeArray != null) {
+                for (j in 0 until exeArray.length()) {
+                    exePaths.add(exeArray.optString(j))
+                }
+            }
+
             result.add(
                 Game(
                     uri = Uri.parse(uriString),
@@ -127,7 +147,12 @@ private fun loadGames(context: Context): List<Game> {
                     analysis = item.optString(
                         "analysis",
                         "Файл ещё не проверен"
-                    )
+                    ),
+                    gameDirectory = item.optString(
+                        "gameDirectory",
+                        ""
+                    ).ifBlank { null },
+                    exePaths = exePaths
                 )
             )
         }
@@ -141,6 +166,7 @@ private fun loadGames(context: Context): List<Game> {
 @Composable
 fun DirectEXEApp() {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     val deviceInfo = remember {
         DeviceAnalyzer.analyze(context)
@@ -164,12 +190,19 @@ fun DirectEXEApp() {
         mutableStateOf(false)
     }
 
+    var isImporting by remember {
+        mutableStateOf(false)
+    }
+
+    var importMessage by remember {
+        mutableStateOf("")
+    }
+
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri ->
 
         if (uri != null && games.none { it.uri == uri }) {
-
             try {
                 context.contentResolver.takePersistableUriPermission(
                     uri,
@@ -195,6 +228,70 @@ fun DirectEXEApp() {
             )
 
             saveGames(context, games)
+        }
+    }
+
+    val zipPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri ->
+
+        if (uri != null) {
+            val archiveName = getFileName(context, uri)
+
+            if (!archiveName.endsWith(".zip", ignoreCase = true)) {
+                importMessage = "Выбери ZIP-архив."
+            } else if (games.any { it.uri == uri }) {
+                importMessage = "Этот архив уже добавлен."
+            } else {
+                try {
+                    context.contentResolver.takePersistableUriPermission(
+                        uri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (_: Exception) {
+                }
+
+                isImporting = true
+                importMessage = "Распаковка игры..."
+
+                scope.launch {
+                    val result = withContext(Dispatchers.IO) {
+                        ZipGameImporter.importZip(context, uri)
+                    }
+
+                    isImporting = false
+
+                    if (result.success && result.gameDirectory != null) {
+                        val exeNames = result.exeFiles.map {
+                            it.name
+                        }
+
+                        val game = Game(
+                            uri = uri,
+                            name = archiveName.removeSuffix(".zip"),
+                            architecture = "ZIP-архив",
+                            analysis = if (exeNames.isEmpty()) {
+                                "Архив распакован. EXE-файлы не найдены."
+                            } else {
+                                "Архив распакован. Найдено EXE: ${exeNames.size}"
+                            },
+                            gameDirectory = result.gameDirectory.absolutePath,
+                            exePaths = result.exeFiles.map {
+                                it.absolutePath
+                            }
+                        )
+
+                        games.add(game)
+                        saveGames(context, games)
+
+                        importMessage =
+                            "Игра добавлена. EXE-файлов: ${exeNames.size}"
+                    } else {
+                        importMessage =
+                            result.error ?: "Не удалось распаковать архив"
+                    }
+                }
+            }
         }
     }
 
@@ -290,7 +387,33 @@ fun DirectEXEApp() {
                     Text("＋ Добавить EXE")
                 }
 
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(8.dp))
+
+                OutlinedButton(
+                    onClick = {
+                        zipPicker.launch(arrayOf("*/*"))
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    enabled = !isImporting
+                ) {
+                    Text(
+                        if (isImporting) {
+                            "Распаковка..."
+                        } else {
+                            "＋ Импортировать ZIP-игру"
+                        }
+                    )
+                }
+
+                if (importMessage.isNotBlank()) {
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        importMessage,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+
+                Spacer(Modifier.height(12.dp))
 
                 OutlinedButton(
                     onClick = {
@@ -348,18 +471,36 @@ fun DirectEXEApp() {
                                     )
 
                                     Text(
-                                        "Windows EXE",
+                                        if (game.gameDirectory != null) {
+                                            "Импортированная игра"
+                                        } else {
+                                            "Windows EXE"
+                                        },
                                         color = MaterialTheme.colorScheme.secondary
                                     )
 
                                     Spacer(Modifier.height(6.dp))
 
-                                    Text("Архитектура: ${game.architecture}")
+                                    Text("Тип: ${game.architecture}")
+                                    Text(game.analysis)
 
-                                    Text(
-                                        game.analysis,
-                                        color = MaterialTheme.colorScheme.secondary
-                                    )
+                                    if (game.exePaths.isNotEmpty()) {
+                                        Spacer(Modifier.height(6.dp))
+                                        Text("Исполняемые файлы:")
+                                        game.exePaths.take(5).forEach { path ->
+                                            Text(
+                                                path.substringAfterLast("/"),
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+
+                                        if (game.exePaths.size > 5) {
+                                            Text(
+                                                "И ещё ${game.exePaths.size - 5} файлов",
+                                                color = MaterialTheme.colorScheme.secondary
+                                            )
+                                        }
+                                    }
 
                                     Spacer(Modifier.height(8.dp))
 

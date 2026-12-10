@@ -21,6 +21,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Locale
 
 data class Game(
     val uri: Uri,
@@ -145,6 +146,10 @@ fun DirectEXEApp() {
         DeviceAnalyzer.analyze(context)
     }
 
+    val engineStatus = remember {
+        NativeEngine.getStatus()
+    }
+
     val games = remember {
         mutableStateListOf<Game>().apply {
             addAll(loadGames(context))
@@ -241,14 +246,21 @@ fun DirectEXEApp() {
 
                         Spacer(Modifier.height(8.dp))
 
-                        Text("Модель: ${deviceInfo.manufacturer} ${deviceInfo.model}")
+                        Text(
+                            "Модель: ${deviceInfo.manufacturer} ${deviceInfo.model}"
+                        )
                         Text("Android: ${deviceInfo.androidVersion}")
-                        Text("Архитектура: ${deviceInfo.cpuArchitecture.joinToString()}")
+                        Text(
+                            "Архитектура: ${
+                                deviceInfo.cpuArchitecture.joinToString()
+                            }"
+                        )
                         Text("Ядер CPU: ${deviceInfo.cpuCores}")
+
                         Text(
                             "Оперативная память: ${
                                 "%.1f".format(
-                                    java.util.Locale.US,
+                                    Locale.US,
                                     deviceInfo.totalRamGb
                                 )
                             } ГБ"
@@ -404,7 +416,7 @@ fun DirectEXEApp() {
                 Text("Избранное: ${games.count { it.favorite }}")
 
                 Text(
-                    "Локальный движок запуска: готовится",
+                    "Нативный движок: $engineStatus",
                     color = MaterialTheme.colorScheme.secondary
                 )
             }

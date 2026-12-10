@@ -1,4 +1,3 @@
-
 package dev.directexe.launcher
 
 object NativeEngine {

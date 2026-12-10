@@ -367,6 +367,10 @@ fun DirectEXEApp() {
 
                 Spacer(Modifier.height(16.dp))
 
+                RuntimeStatusCard()
+
+                Spacer(Modifier.height(16.dp))
+
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },

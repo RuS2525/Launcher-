@@ -51,6 +51,7 @@ jobs:
         run: |
           mkdir -p app/src/main/cpp/rust/arm64-v8a
           cp jit/target/aarch64-linux-android/release/libdirectexe_jit.a app/src/main/cpp/rust/arm64-v8a/
+          test -s app/src/main/cpp/rust/arm64-v8a/libdirectexe_jit.a
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4

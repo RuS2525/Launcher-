@@ -1,0 +1,24 @@
+
+name: DirectEXE JIT Build
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'jit/**'
+      - '.github/workflows/jit.yml'
+
+jobs:
+  build-jit:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Check DirectEXE JIT
+        run: cargo check --manifest-path jit/Cargo.toml
+        

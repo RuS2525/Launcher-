@@ -592,9 +592,7 @@ var jitTestResult by remember {
 
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
-
-Card(
+                Card(
     modifier = Modifier.fillMaxWidth(),
     shape = RoundedCornerShape(16.dp)
 ) {
@@ -655,7 +653,10 @@ Card(
             color = MaterialTheme.colorScheme.secondary
         )
     }
-}
+                }
+                
+                Spacer(Modifier.height(12.dp))
+
 
                 Text(
                     "Статистика",

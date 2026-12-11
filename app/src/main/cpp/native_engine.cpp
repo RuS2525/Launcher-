@@ -3,9 +3,19 @@
 #include <string>
 #include <cstdint>
 #include <cstring>
+#include <vector>
+#include <limits>
 
 #include <sys/mman.h>
 #include <unistd.h>
+
+// Функция из Rust-библиотеки DirectEXE JIT.
+extern "C" intptr_t directexe_translate_x64(
+    const uint8_t* code,
+    size_t code_len,
+    uint32_t* output,
+    size_t output_capacity
+);
 
 extern "C"
 JNIEXPORT jstring JNICALL
@@ -21,6 +31,89 @@ Java_dev_directexe_launcher_NativeEngine_nativeGetEngineStatus(
     return env->NewStringUTF(status.c_str());
 }
 
+// Передача x86-64 кода в Rust JIT.
+extern "C"
+JNIEXPORT jintArray JNICALL
+Java_dev_directexe_launcher_NativeEngine_nativeTranslateX64(
+    JNIEnv* env,
+    jobject thiz,
+    jbyteArray input
+) {
+    (void)thiz;
+
+    if (input == nullptr) {
+        return nullptr;
+    }
+
+    const jsize inputLength = env->GetArrayLength(input);
+
+    if (inputLength <= 0 || inputLength > 1024 * 1024) {
+        return nullptr;
+    }
+
+    std::vector<uint8_t> code(
+        static_cast<size_t>(inputLength)
+    );
+
+    env->GetByteArrayRegion(
+        input,
+        0,
+        inputLength,
+        reinterpret_cast<jbyte*>(code.data())
+    );
+
+    if (env->ExceptionCheck()) {
+        return nullptr;
+    }
+
+    const size_t capacity =
+        static_cast<size_t>(inputLength) * 2 + 8;
+
+    std::vector<uint32_t> translated(capacity);
+
+    const intptr_t result = directexe_translate_x64(
+        code.data(),
+        code.size(),
+        translated.data(),
+        translated.size()
+    );
+
+    if (result < 0 ||
+        static_cast<size_t>(result) > translated.size() ||
+        result > std::numeric_limits<jsize>::max()) {
+        return nullptr;
+    }
+
+    std::vector<jint> javaInstructions(
+        static_cast<size_t>(result)
+    );
+
+    for (size_t i = 0; i < javaInstructions.size(); ++i) {
+        javaInstructions[i] =
+            static_cast<jint>(translated[i]);
+    }
+
+    jintArray output = env->NewIntArray(
+        static_cast<jsize>(javaInstructions.size())
+    );
+
+    if (output == nullptr) {
+        return nullptr;
+    }
+
+    if (!javaInstructions.empty()) {
+        env->SetIntArrayRegion(
+            output,
+            0,
+            static_cast<jsize>(javaInstructions.size()),
+            javaInstructions.data()
+        );
+    }
+
+    return output;
+}
+
+// Существующий тест выполнения ARM64.
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_dev_directexe_launcher_NativeEngine_nativeRunArm64Test(
@@ -31,8 +124,6 @@ Java_dev_directexe_launcher_NativeEngine_nativeRunArm64Test(
 
 #if defined(__aarch64__)
 
-    // MOV W0, #42
-    // RET
     const uint32_t arm64Code[] = {
         0x52800540,
         0xD65F03C0
@@ -41,7 +132,9 @@ Java_dev_directexe_launcher_NativeEngine_nativeRunArm64Test(
     const long pageSize = sysconf(_SC_PAGESIZE);
 
     if (pageSize <= 0) {
-        return env->NewStringUTF("Ошибка размера страницы памяти");
+        return env->NewStringUTF(
+            "Ошибка размера страницы памяти"
+        );
     }
 
     void* memory = mmap(
@@ -54,7 +147,9 @@ Java_dev_directexe_launcher_NativeEngine_nativeRunArm64Test(
     );
 
     if (memory == MAP_FAILED) {
-        return env->NewStringUTF("Ошибка выделения памяти");
+        return env->NewStringUTF(
+            "Ошибка выделения памяти"
+        );
     }
 
     std::memcpy(
@@ -74,12 +169,16 @@ Java_dev_directexe_launcher_NativeEngine_nativeRunArm64Test(
         PROT_READ | PROT_EXEC
     ) != 0) {
         munmap(memory, static_cast<size_t>(pageSize));
-        return env->NewStringUTF("Ошибка разрешения исполнения ARM64");
+
+        return env->NewStringUTF(
+            "Ошибка разрешения исполнения ARM64"
+        );
     }
 
     using Arm64Function = int (*)();
 
-    auto function = reinterpret_cast<Arm64Function>(memory);
+    auto function =
+        reinterpret_cast<Arm64Function>(memory);
 
     const int result = function();
 

@@ -20,5 +20,5 @@ jobs:
         uses: dtolnay/rust-toolchain@stable
 
       - name: Check DirectEXE JIT
-        run: cargo check --manifest-path jit/Cargo.toml
+        run: cargo run --manifest-path jit/Cargo.toml --bin jit-test
         

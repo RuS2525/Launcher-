@@ -39,8 +39,11 @@ fun RuntimeStatusCard() {
 
             Spacer(modifier = Modifier.height(8.dp))
 
-            Text(runtimeInfo.message)
-            Text(statusText)
+            Text(
+                text = "Проверка локального Windows-движка выполнена"
+            )
+
+            Text(text = statusText)
         }
     }
 }

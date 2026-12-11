@@ -13,3 +13,6 @@ iced-x86 = {
     default-features = false,
     features = ["std", "decoder", "instr_info"]
 }
+[[bin]]
+name = "jit-test"
+path = "src/main.rs"

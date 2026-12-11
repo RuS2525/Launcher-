@@ -586,3 +586,25 @@ fun DirectEXEApp() {
                         }
                     }
     
+                }
+
+                Spacer(Modifier.height(12.dp))
+                HorizontalDivider()
+                Spacer(Modifier.height(12.dp))
+
+                Text(
+                    "Статистика",
+                    style = MaterialTheme.typography.titleMedium
+                )
+
+                Text("Всего игр: ${games.size}")
+                Text("Избранное: ${games.count { it.favorite }}")
+
+                Text(
+                    "Нативный движок: $engineStatus",
+                    color = MaterialTheme.colorScheme.secondary
+                )
+            }
+        }
+    }
+}

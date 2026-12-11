@@ -15,7 +15,7 @@ iced-x86 = {
         "std",
         "decoder",
         "instr_info",
-        "formatter"
+        "intel"
     ]
 }
 

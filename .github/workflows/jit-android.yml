@@ -46,4 +46,10 @@ jobs:
         env:
           ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
-          cargo ndk -t arm64-v8a build --release
+          cargo ndk -t arm64-v8a
+      - name: Upload Rust ARM64 library
+        uses: actions/upload-artifact@v4
+        with:
+          name: DirectEXE-Rust-ARM64
+          path: jit/target/aarch64-linux-android/release/libdirectexe_jit.a
+          build --release

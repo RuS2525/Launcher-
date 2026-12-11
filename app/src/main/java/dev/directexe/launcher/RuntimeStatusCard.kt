@@ -1,8 +1,10 @@
+
 package dev.directexe.launcher
 
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -13,6 +15,13 @@ fun RuntimeStatusCard() {
 
     val runtimeInfo = remember {
         RuntimeManager.checkRuntime(context)
+    }
+
+    val statusText = when (runtimeInfo.status.name) {
+        "READY" -> "Статус: готов"
+        "NOT_INSTALLED" -> "Статус: не установлен"
+        "ERROR" -> "Статус: ошибка"
+        else -> "Статус: неизвестен"
     }
 
     Card(
@@ -31,14 +40,7 @@ fun RuntimeStatusCard() {
             Spacer(modifier = Modifier.height(8.dp))
 
             Text(runtimeInfo.message)
-
-            Text(
-                text = when (runtimeInfo.status) {
-                    RuntimeStatus.READY -> "Статус: готов"
-                    RuntimeStatus.NOT_INSTALLED -> "Статус: не установлен"
-                    RuntimeStatus.ERROR -> "Статус: ошибка"
-                }
-            )
+            Text(statusText)
         }
     }
 }

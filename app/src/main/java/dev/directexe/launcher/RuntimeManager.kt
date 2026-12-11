@@ -1,3 +1,4 @@
+
 package dev.directexe.launcher
 
 import android.content.Context
@@ -19,38 +20,23 @@ object RuntimeManager {
 
     fun checkRuntime(context: Context): RuntimeInfo {
         return try {
-            val runtimeDirectory = File(
-                context.filesDir,
-                "runtime"
-            )
+            val runtimeDirectory = File(context.filesDir, "runtime")
+            val wineDirectory = File(runtimeDirectory, "wine")
+            val box64Directory = File(runtimeDirectory, "box64")
 
-            val wineDirectory = File(
-                runtimeDirectory,
-                "wine"
-            )
+            if (!wineDirectory.exists()) {
+                wineDirectory.mkdirs()
+            }
 
-            val box64Directory = File(
-                runtimeDirectory,
-                "box64"
-            )
+            if (!box64Directory.exists()) {
+                box64Directory.mkdirs()
+            }
 
-            runtimeDirectory.mkdirs()
-            wineDirectory.mkdirs()
-            box64Directory.mkdirs()
-
-            val wineBinary = File(
-                wineDirectory,
-                "bin/wine"
-            )
-
-            val box64Binary = File(
-                box64Directory,
-                "box64"
-            )
+            val wineBinary = File(wineDirectory, "bin/wine")
+            val box64Binary = File(box64Directory, "box64")
 
             val installed =
-                wineBinary.exists() &&
-                box64Binary.exists()
+                wineBinary.isFile && box64Binary.isFile
 
             RuntimeInfo(
                 status = if (installed) {
@@ -65,7 +51,6 @@ object RuntimeManager {
                 },
                 runtimeDirectory = runtimeDirectory.absolutePath
             )
-
         } catch (e: Exception) {
             RuntimeInfo(
                 status = RuntimeStatus.ERROR,

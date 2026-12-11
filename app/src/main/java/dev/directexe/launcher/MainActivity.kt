@@ -176,6 +176,10 @@ fun DirectEXEApp() {
         NativeEngine.getStatus()
     }
 
+    var arm64TestResult by remember {
+        mutableStateOf("Тест ещё не запускался")
+    }
+
     val games = remember {
         mutableStateListOf<Game>().apply {
             addAll(loadGames(context))
@@ -369,6 +373,41 @@ fun DirectEXEApp() {
 
                 RuntimeStatusCard()
 
+                Spacer(Modifier.height(12.dp))
+
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp)
+                ) {
+                    Column(
+                        modifier = Modifier.padding(16.dp)
+                    ) {
+                        Text(
+                            "DirectEXE ARM64 Executor",
+                            style = MaterialTheme.typography.titleMedium
+                        )
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Button(
+                            onClick = {
+                                arm64TestResult =
+                                    NativeEngine.runArm64Test()
+                            },
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text("Запустить тест ARM64")
+                        }
+
+                        Spacer(Modifier.height(8.dp))
+
+                        Text(
+                            arm64TestResult,
+                            color = MaterialTheme.colorScheme.secondary
+                        )
+                    }
+                }
+
                 Spacer(Modifier.height(16.dp))
 
                 OutlinedTextField(
@@ -546,25 +585,4 @@ fun DirectEXEApp() {
                             }
                         }
                     }
-                }
-
-                Spacer(Modifier.height(12.dp))
-                HorizontalDivider()
-                Spacer(Modifier.height(12.dp))
-
-                Text(
-                    "Статистика",
-                    style = MaterialTheme.typography.titleMedium
-                )
-
-                Text("Всего игр: ${games.size}")
-                Text("Избранное: ${games.count { it.favorite }}")
-
-                Text(
-                    "Нативный движок: $engineStatus",
-                    color = MaterialTheme.colorScheme.secondary
-                )
-            }
-        }
-    }
-}
+    

@@ -1,5 +1,5 @@
 
-use directexe_jit::decode_x64;
+use directexe_jit::{decode_x64, translate_x64};
 
 fn main() {
     // x86-64: mov eax, 42; ret
@@ -8,11 +8,26 @@ fn main() {
         0xC3,
     ];
 
-    let instructions = decode_x64(&code);
+    println!("=== DirectEXE JIT ===");
 
-    println!("DirectEXE JIT test:");
+    println!("\nИсходные x86-64 инструкции:");
 
-    for instruction in instructions {
-        println!("{}", instruction);
+    for instruction in decode_x64(&code) {
+        println!("  {}", instruction);
+    }
+
+    println!("\nСгенерированный ARM64 код:");
+
+    match translate_x64(&code) {
+        Ok(instructions) => {
+            for instruction in instructions {
+                println!("  0x{:08X}", instruction);
+            }
+
+            println!("\nПеревод завершён успешно!");
+        }
+        Err(error) => {
+            println!("Ошибка: {}", error);
+        }
     }
 }

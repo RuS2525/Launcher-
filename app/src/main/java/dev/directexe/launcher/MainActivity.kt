@@ -179,7 +179,9 @@ fun DirectEXEApp() {
     var arm64TestResult by remember {
         mutableStateOf("Тест ещё не запускался")
     }
-
+var jitTestResult by remember {
+    mutableStateOf("Тест Rust JIT ещё не запускался")
+}
     val games = remember {
         mutableStateListOf<Game>().apply {
             addAll(loadGames(context))
@@ -591,6 +593,69 @@ fun DirectEXEApp() {
                 Spacer(Modifier.height(12.dp))
                 HorizontalDivider()
                 Spacer(Modifier.height(12.dp))
+
+Card(
+    modifier = Modifier.fillMaxWidth(),
+    shape = RoundedCornerShape(16.dp)
+) {
+    Column(
+        modifier = Modifier.padding(16.dp)
+    ) {
+        Text(
+            "DirectEXE Rust JIT",
+            style = MaterialTheme.typography.titleMedium
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            "Тест перевода x86-64 в ARM64",
+            color = MaterialTheme.colorScheme.secondary
+        )
+
+        Spacer(Modifier.height(8.dp))
+
+        Button(
+            onClick = {
+                val x64Code = byteArrayOf(
+                    0xB8.toByte(),
+                    0x2A,
+                    0x00,
+                    0x00,
+                    0x00,
+                    0xC3.toByte()
+                )
+
+                jitTestResult =
+                    NativeEngine.translateX64(x64Code)
+                        .fold(
+                            onSuccess = { instructions ->
+                                "Перевод успешен!\n" +
+                                    instructions.joinToString("\n") {
+                                        "0x%08X".format(
+                                            Locale.US,
+                                            it
+                                        )
+                                    }
+                            },
+                            onFailure = { error ->
+                                "Ошибка: ${error.message}"
+                            }
+                        )
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Запустить тест Rust JIT")
+        }
+
+        Spacer(Modifier.height(8.dp))
+
+        Text(
+            jitTestResult,
+            color = MaterialTheme.colorScheme.secondary
+        )
+    }
+}
 
                 Text(
                     "Статистика",

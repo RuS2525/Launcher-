@@ -27,7 +27,6 @@ pub fn decode_x64(code: &[u8]) -> Vec<String> {
     result
 }
 
-// Первый экспериментальный переводчик x86-64 -> ARM64.
 pub fn translate_x64(code: &[u8]) -> Result<Vec<u32>, String> {
     let mut decoder =
         Decoder::with_ip(64, code, 0, DecoderOptions::NONE);
@@ -51,17 +50,14 @@ pub fn translate_x64(code: &[u8]) -> Result<Vec<u32>, String> {
                 let low = (value & 0xFFFF) as u32;
                 let high = (value >> 16) as u32;
 
-                // MOVZ W0, #low
                 arm64.push(0x52800000 | (low << 5));
 
                 if high != 0 {
-                    // MOVK W0, #high, LSL #16
                     arm64.push(0x72A00000 | (high << 5));
                 }
             }
 
             Mnemonic::Ret => {
-                // RET
                 arm64.push(0xD65F03C0);
             }
 
@@ -75,4 +71,36 @@ pub fn translate_x64(code: &[u8]) -> Result<Vec<u32>, String> {
     }
 
     Ok(arm64)
+}
+
+// C ABI для будущего подключения к Android C++ через JNI.
+#[no_mangle]
+pub unsafe extern "C" fn directexe_translate_x64(
+    code: *const u8,
+    code_len: usize,
+    output: *mut u32,
+    output_capacity: usize,
+) -> isize {
+    if code.is_null() || output.is_null() {
+        return -1;
+    }
+
+    let input = std::slice::from_raw_parts(code, code_len);
+
+    let translated = match translate_x64(input) {
+        Ok(result) => result,
+        Err(_) => return -1,
+    };
+
+    if translated.len() > output_capacity {
+        return -2;
+    }
+
+    std::ptr::copy_nonoverlapping(
+        translated.as_ptr(),
+        output,
+        translated.len(),
+    );
+
+    translated.len() as isize
 }

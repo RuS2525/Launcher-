@@ -1,0 +1,12 @@
+name: JIT ARM64 test
+on:
+  push:
+    paths: ['jit/**', '.github/workflows/jit-arm64.yml']
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - uses: actions/checkout@v4
+      - run: uname -m && rustc -vV
+      - run: cargo test --manifest-path jit/Cargo.toml -- --nocapture

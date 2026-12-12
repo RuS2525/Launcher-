@@ -118,7 +118,12 @@ pub unsafe extern "C" fn directexe_translate_x64(
         translated.as_ptr(),
         output,
         translated.len(),
-    );#[cfg(test)]
+    );
+
+    translated.len() as isize
+}
+
+#[cfg(test)]
 mod cranelift_tests {
     use cranelift_codegen::{
         Context,
@@ -177,12 +182,9 @@ mod cranelift_tests {
         let mut context = Context::for_function(function);
 
         let compiled = context
-            .compile(&*isa)
+            .compile(&*isa, &mut Default::default())
             .expect("Cranelift compilation failed");
 
         assert!(!compiled.code_buffer().is_empty());
     }
-}
-
-    translated.len() as isize
 }

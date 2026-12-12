@@ -118,7 +118,71 @@ pub unsafe extern "C" fn directexe_translate_x64(
         translated.as_ptr(),
         output,
         translated.len(),
-    );
+    );#[cfg(test)]
+mod cranelift_tests {
+    use cranelift_codegen::{
+        Context,
+        ir::{types, InstBuilder, Signature},
+        isa,
+        settings,
+    };
+    use cranelift_frontend::{
+        FunctionBuilder,
+        FunctionBuilderContext,
+    };
+
+    #[test]
+    fn compile_arm64_function() {
+        let triple = target_lexicon::Triple::host();
+
+        let flags = settings::Flags::new(settings::builder());
+
+        let isa = isa::lookup(triple)
+            .expect("ARM64 ISA lookup failed")
+            .finish(flags)
+            .expect("ARM64 ISA initialization failed");
+
+        let mut signature =
+            Signature::new(isa.default_call_conv());
+
+        signature.returns.push(
+            cranelift_codegen::ir::AbiParam::new(types::I32)
+        );
+
+        let mut function =
+            cranelift_codegen::ir::Function::new();
+
+        function.signature = signature;
+
+        let mut builder_context =
+            FunctionBuilderContext::new();
+
+        {
+            let mut builder =
+                FunctionBuilder::new(
+                    &mut function,
+                    &mut builder_context,
+                );
+
+            let block = builder.create_block();
+            builder.switch_to_block(block);
+
+            let value = builder.ins().iconst(types::I32, 42);
+            builder.ins().return_(&[value]);
+
+            builder.seal_all_blocks();
+            builder.finalize();
+        }
+
+        let mut context = Context::for_function(function);
+
+        let compiled = context
+            .compile(&*isa)
+            .expect("Cranelift compilation failed");
+
+        assert!(!compiled.code_buffer().is_empty());
+    }
+}
 
     translated.len() as isize
 }
